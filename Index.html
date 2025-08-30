@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>تقييم الطلاب الأسبوعي</title>
+  <style>
+    body { font-family: Tahoma, sans-serif; text-align: center; background: #f0f2f5; direction: rtl; }
+    .box { margin: 50px auto; width: 500px; padding: 20px; background: white; border-radius: 10px; box-shadow: 0 0 10px #bbb; }
+    input { width: 90%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 5px; }
+    .list { text-align: right; max-height: 200px; overflow-y: auto; }
+    .student-name { padding: 8px; margin: 2px 0; background: #f9f9f9; border: 1px solid #ccc; border-radius: 5px; cursor: pointer; }
+    .student-name:hover { background: #e2e6ea; }
+    .result { margin-top: 20px; font-size: 16px; text-align: right; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    th { background: #f2f2f2; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>📊 استعلام تقييم الطلاب الأسبوعي</h2>
+    <input type="text" id="studentName" placeholder="اكتب اسم الطالب" onkeyup="searchNames()">
+    <div class="list" id="nameList"></div>
+    <div class="result" id="resultBox"></div>
+  </div>
+
+  <!-- مكتبة PapaParse -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <script>
+    let students = {}; // هيخزن البيانات بعد قراءة CSV
+    let weeks = [];
+
+    // تحميل ملف CSV
+    Papa.parse("students.csv", {
+      download: true,
+      header: true,
+      complete: function(results) {
+        weeks = results.meta.fields.slice(1); // استبعاد العمود الأول (الاسم)
+        results.data.forEach(row => {
+          if(row.name) {
+            students[row.name] = weeks.map(w => Number(row[w]));
+          }
+        });
+      }
+    });
+
+    function searchNames() {
+      const nameInput = document.getElementById("studentName").value.trim();
+      const nameList = document.getElementById("nameList");
+      const resultBox = document.getElementById("resultBox");
+      resultBox.innerHTML = ""; 
+      nameList.innerHTML = ""; 
+
+      if (nameInput.length < 2) return;
+
+      const found = Object.keys(students).filter(n => n.includes(nameInput));
+
+      if(found.length > 0) {
+        found.forEach(name => {
+          let div = document.createElement("div");
+          div.className = "student-name";
+          div.innerText = name;
+          div.onclick = () => showResult(name);
+          nameList.appendChild(div);
+        });
+      } else {
+        nameList.innerHTML = "<span style='color:red;'>لا يوجد أسماء مطابقة</span>";
+      }
+    }
+
+    function showResult(name) {
+      const resultBox = document.getElementById("resultBox");
+      const nameList = document.getElementById("nameList");
+      const scores = students[name];
+      nameList.innerHTML = ""; 
+
+      // حساب المجموع والنسبة
+      const total = scores.reduce((a,b) => a+b, 0);
+      const maxTotal = weeks.length * 30;
+      const percentage = (total / maxTotal) * 100;
+
+      // حساب التقدير
+      let grade = "";
+      if (percentage >= 85) grade = "ممتاز";
+      else if (percentage >= 70) grade = "جيد جدًا";
+      else if (percentage >= 50) grade = "متوسط";
+      else grade = "ضعيف";
+
+      // بناء جدول الدرجات
+      let table = "<table><tr><th>الأسبوع</th><th>الدرجة</th><th>من 30</th></tr>";
+      weeks.forEach((w,i) => {
+        table += `<tr><td>${w}</td><td>${scores[i]}</td><td>30</td></tr>`;
+      });
+      table += "</table>";
+
+      resultBox.innerHTML = `
+        <b>الاسم:</b> ${name} <br>
+        ${table}
+        <br>
+        <b>المجموع:</b> ${total} من ${maxTotal} <br>
+        <b>المستوى العام:</b> ${grade} (${percentage.toFixed(1)}%)
+      `;
+    }
+  </script>
+</body>
+</html>
